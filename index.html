@@ -90,6 +90,7 @@
       <div class="data-btns">
         <button class="ghost-btn" id="exportBtn">导出进度</button>
         <button class="ghost-btn" id="importBtn">导入进度</button>
+        <button class="ghost-btn" id="hardReloadBtn" title="清除缓存并重新加载最新版本">🔄 强制更新</button>
         <button class="ghost-btn danger" id="resetBtn">清空进度</button>
       </div>
       <input type="file" id="importFile" accept=".json" style="display:none">
@@ -122,5 +123,7 @@
 </div>
 
 <script src="app.js"></script>
+<div id="appver" style="position:fixed;left:8px;bottom:6px;font-size:10px;color:#cbd5e1;z-index:9;pointer-events:none"></div>
+<script>document.addEventListener("DOMContentLoaded",function(){var e=document.getElementById("appver");if(e&&window.APP_VERSION)e.textContent=window.APP_VERSION;});</script>
 </body>
 </html>

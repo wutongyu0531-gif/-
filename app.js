@@ -3,6 +3,8 @@ const EXAM_DATE = '2027-12-18';      // 初试日
 const COUNTDOWN_TARGET = '2027-12-19'; // “考研还有多少天”目标（题目指定12-19）
 const START_DATE = '2026-12-22';
 const STORE_KEY = 'kaoyan28_progress_v1';
+const APP_VERSION='2027.3-polfix';
+window.APP_VERSION=APP_VERSION;
 const SUBJECTS = [
   {key:'math', name:'数一', color:'#4f6ef7'},
   {key:'cs',   name:'408', color:'#8b5cf6'},
@@ -14,6 +16,14 @@ let DAYS = [];            // 全部日期数据
 let dayMap = {};          // date -> day
 let progress = load();    // 进度数据
 let curDate = todayStr(); // 当前查看日期
+console.log('%c[考研App] 版本 '+APP_VERSION,'color:#4f6ef7;font-weight:bold');
+function hardReload(){
+  if('caches' in window){caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).catch(()=>{});}
+  try{localStorage.removeItem('kaoyan28_days_cache');}catch(e){}
+  const u=new URL(location.href); u.searchParams.set('_t',Date.now());
+  location.replace(u.toString());
+}
+window.hardReload=hardReload;
 
 /* ---------- 工具 ---------- */
 function todayStr(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -388,3 +398,11 @@ async function init(){
   bind(); renderToday();
 }
 init();
+
+/* 强制更新按钮 */
+document.addEventListener('DOMContentLoaded',function(){
+  var b=document.getElementById('hardReloadBtn');
+  if(b)b.addEventListener('click',function(){
+    if(confirm('将清除本页缓存并重新加载最新版本，确定？')){window.hardReload&&window.hardReload();}
+  });
+});

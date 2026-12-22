@@ -11,7 +11,7 @@
 <!-- manifest 已移除：PWA 缓存会导致新版不生效，改为普通网页，刷新即更新 -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
-<link rel="stylesheet" href="styles.css?v=20261222223358">
+<link rel="stylesheet" href="styles.css?v=20261222224500">
 </head>
 <body>
 <div id="app">
@@ -52,6 +52,7 @@
     <header class="topbar me-topbar">
       <div>
         <div class="date-big">我的</div>
+        <div id="meVer" style="font-size:11px;color:#94a3b8;margin-top:2px"></div>
         <div class="date-sub">28考研 · 数一 + 408</div>
       </div>
     </header>
@@ -125,8 +126,8 @@
   <button class="today-jump" id="jumpToday">回到今天</button>
 </div>
 
-<script src="app.js?v=20261222223358"></script>
+<script src="app.js?v=20261222224500"></script>
 <div id="appver" style="position:fixed;left:8px;bottom:6px;font-size:10px;color:#cbd5e1;z-index:9;pointer-events:none"></div>
-<script>document.addEventListener("DOMContentLoaded",function(){var e=document.getElementById("appver");if(e&&window.APP_VERSION)e.textContent=window.APP_VERSION;});</script>
+<script>(function(){function p(){var e=document.getElementById("appver");if(e&&window.APP_VERSION){e.textContent="v"+window.APP_VERSION;e.style.color="#64748b";e.style.fontSize="11px";}}p();document.addEventListener("DOMContentLoaded",p);setTimeout(p,400);})();</script>
 </body>
 </html>

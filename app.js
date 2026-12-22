@@ -3,8 +3,8 @@ const EXAM_DATE = '2027-12-18';      // 初试日
 const COUNTDOWN_TARGET = '2027-12-19'; // “考研还有多少天”目标（题目指定12-19）
 const START_DATE = '2026-12-22';
 const STORE_KEY = 'kaoyan28_progress_v1';
-const ASSET_VER = '20261222223358';   // 构建时自动替换为时间戳
-const APP_VERSION='2027.4-nopwa';
+const ASSET_VER = '20261222224001';   // 构建时自动替换为时间戳
+const APP_VERSION='2027.6-polclean';
 window.APP_VERSION=APP_VERSION;
 const SUBJECTS = [
   {key:'math', name:'数一', color:'#4f6ef7'},
@@ -18,6 +18,20 @@ let dayMap = {};          // date -> day
 let progress = load();    // 进度数据
 let curDate = todayStr(); // 当前查看日期
 console.log('%c[考研App] 版本 '+APP_VERSION,'color:#4f6ef7;font-weight:bold');
+/* ---- 版本水印：无条件写入，不依赖事件时序 ---- */
+(function paintVer(){
+  var t=APP_VERSION;
+  try{ localStorage.setItem('ky_appver', t); }catch(e){}
+  function put(){
+    var el=document.getElementById('appver');
+    if(el){ el.textContent='v'+t; el.style.color='#64748b'; el.style.fontSize='11px'; }
+    var m=document.getElementById('meVer');
+    if(m){ m.textContent='版本 '+t; }
+  }
+  put();
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',put);
+  setTimeout(put,300); setTimeout(put,1200);
+})();
 /* 启动即清理历史 PWA 遗留的 Service Worker，避免旧缓存赖着不走 */
 (function cleanupSW(){
   try{
@@ -54,7 +68,12 @@ function save(){localStorage.setItem(STORE_KEY,JSON.stringify(progress));}
 /* ---------- 任务解析：把一天四科拆成任务 ---------- */
 function subjectText(day,key){
   const raw = day[key]||'';
-  if(!raw || /未启动|休息|规划下周/.test(raw)) return raw;
+  if(!raw) return '';
+  // 无意义占位条目不渲染：政治“未启动/0投入”、纯休息与规划周条目、(可选)翻看类
+  // 注意：仅当内容里不含真实学习动作词时才过滤，避免误伤“政治复盘(错题/背诵)”这类真任务
+  const NOISE = /未启动|0投入|暂不启动|规划下周\+?休息|本周复盘\+?休息|\(可选\)|（可选）|不投入时间/;
+  const REAL  = /徐涛|肖\d|肖四|肖八|腿姐|马原|史纲|毛中特|思修|时政|核心考案|错题回看|二刷|三刷/;
+  if(key==='pol' && NOISE.test(raw) && !REAL.test(raw)) return '';
   return raw;
 }
 function getTasks(date){
@@ -280,6 +299,7 @@ function renderMe(){
   const pct=Math.round(passed/total*100);
   document.getElementById('cdBar').style.width=pct+'%';
   document.getElementById('cdBarText').textContent=`备考旅程已走过 ${pct}%（${passed}/${total} 天）`;
+  var _mv=document.getElementById('meVer'); if(_mv)_mv.textContent='版本 '+APP_VERSION;
 
   // 统计（基于真实计划任务量）
   let tDone=0,tAll=0,settledDays=0;

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#4f6ef7">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>28考研 · 每日执行</title>
+<!-- manifest 已移除：PWA 缓存会导致新版不生效，改为普通网页，刷新即更新 -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
+<link rel="stylesheet" href="styles.css?v=20261222224500">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== 今日页 ===== -->
+  <section class="page" id="page-today">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="date-big" id="todayDate">--</div>
+        <div class="date-sub" id="todaySub">--</div>
+      </div>
+      <button class="cal-btn" id="openCal" title="选择日期">📅</button>
+    </header>
+
+    <div class="phase-bar" id="phaseBar"></div>
+
+    <div class="progress-ring-wrap">
+      <svg class="ring" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
+        <circle cx="60" cy="60" r="52" class="ring-fg" id="dayRing"></circle>
+      </svg>
+      <div class="ring-text">
+        <div class="ring-num" id="dayDone">0/0</div>
+        <div class="ring-label">今日完成</div>
+      </div>
+    </div>
+
+    <div class="task-list" id="taskList"></div>
+
+    <button class="settle-btn" id="settleBtn">结算今日任务</button>
+    <div class="settle-hint" id="settleHint"></div>
+    <button class="reset-day-btn" id="resetDayBtn">↺ 重置今日打卡</button>
+    <div class="reset-hint">清空今日勾选与结算状态，并撤回本次顺延的任务</div>
+  </section>
+
+  <!-- ===== 我的页 ===== -->
+  <section class="page" id="page-me" style="display:none">
+    <header class="topbar me-topbar">
+      <div>
+        <div class="date-big">我的</div>
+        <div id="meVer" style="font-size:11px;color:#94a3b8;margin-top:2px"></div>
+        <div class="date-sub">28考研 · 数一 + 408</div>
+      </div>
+    </header>
+
+    <div class="countdown-card">
+      <div class="cd-num" id="cdNum">--</div>
+      <div class="cd-label">天后初试</div>
+      <div class="cd-date">初试日 2027-12-18 · 次日 12-19</div>
+      <div class="cd-bar"><div class="cd-bar-fg" id="cdBar"></div></div>
+      <div class="cd-bar-text" id="cdBarText"></div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-num" id="stDone">0</div><div class="stat-label">累计完成任务</div></div>
+      <div class="stat-card"><div class="stat-num" id="stRate">0%</div><div class="stat-label">总完成率</div></div>
+      <div class="stat-card"><div class="stat-num" id="stStreak">0</div><div class="stat-label">连续打卡(天)</div></div>
+      <div class="stat-card"><div class="stat-num" id="stSettled">0</div><div class="stat-label">已结算天数</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">总体进度</div>
+      <div class="mini-bar"><div class="mini-bar-fg" id="totalBar"></div></div>
+      <div class="card-desc" id="totalDesc"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">科目完成分布</div>
+      <div class="subj-list" id="subjList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">关键里程碑</div>
+      <div class="ms-list" id="msList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">数据管理</div>
+      <div class="card-desc">进度保存在本设备浏览器。可导出备份或清空。</div>
+      <div class="data-btns">
+        <button class="ghost-btn" id="exportBtn">导出进度</button>
+        <button class="ghost-btn" id="importBtn">导入进度</button>
+        <button class="ghost-btn" id="hardReloadBtn" title="清除缓存并重新加载最新版本">🔄 强制更新</button>
+        <button class="ghost-btn danger" id="resetBtn">清空进度</button>
+      </div>
+      <input type="file" id="importFile" accept=".json" style="display:none">
+    </div>
+    <div class="foot">加油，稳住节奏，一战成硕 💪</div>
+  </section>
+
+  <!-- ===== 底部导航 ===== -->
+  <nav class="tabbar">
+    <button class="tab active" data-page="today"><span class="tab-ic">📖</span>今日</button>
+    <button class="tab" data-page="me"><span class="tab-ic">👤</span>我的</button>
+  </nav>
+</div>
+
+<!-- 日历弹层 -->
+<div class="sheet-mask" id="calMask"></div>
+<div class="cal-sheet" id="calSheet">
+  <div class="cal-head">
+    <div class="cal-title" id="calTitle"></div>
+    <button class="cal-close" id="calClose">✕</button>
+  </div>
+  <div class="cal-nav">
+    <button id="calPrev">‹</button>
+    <span id="calYM"></span>
+    <button id="calNext">›</button>
+  </div>
+  <div class="cal-weekdays"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+  <div class="cal-grid" id="calGrid"></div>
+  <button class="today-jump" id="jumpToday">回到今天</button>
+</div>
+
+<script src="app.js?v=20261222224500"></script>
+<div id="appver" style="position:fixed;left:8px;bottom:6px;font-size:10px;color:#cbd5e1;z-index:9;pointer-events:none"></div>
+<script>(function(){function p(){var e=document.getElementById("appver");if(e&&window.APP_VERSION){e.textContent="v"+window.APP_VERSION;e.style.color="#64748b";e.style.fontSize="11px";}}p();document.addEventListener("DOMContentLoaded",p);setTimeout(p,400);})();</script>
+</body>
+</html>

@@ -106,9 +106,7 @@ function renderToday(){
   const c=326.7; ring.style.strokeDashoffset = total? c-(doneN/total)*c : c;
 
   // 顺延提示
-  const carryTip=document.getElementById('carryTip');
   const carried=(progress.custom[curDate]||[]).length;
-  if(carried>0){carryTip.style.display='block';carryTip.textContent=`📌 今天有 ${carried} 项从前一天顺延来的任务`;}
 
   // 结算按钮
   const settled=progress.settled[curDate];

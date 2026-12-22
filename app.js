@@ -124,43 +124,86 @@ function renderToday(){
     hint.textContent= total? `还有 ${total-doneN} 项未完成，结算后自动顺延到下一天`:'';
   }
   btn.onclick=()=>settleDay();
-  // 重置今日打卡按钮
   const rbtn=document.getElementById('resetDayBtn');
-  if(rbtn) rbtn.onclick=()=>resetDay();
+  if(rbtn) rbtn.onclick=()=>resetToday();
 }
 function esc(s){return String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
 
-/* ---------- 结算：未完成顺延到次日（带二次确认） ---------- */
+/* ---------- 重置今日：彻底回到今日初始状态 ----------
+   ① 今日所有勾选清空（含顺延来的任务）
+   ② 清除今日结算标记 → 结算按钮恢复“结算今日任务”
+   ③ 撤回“由今日结算产生的、明天的顺延任务”→ 顺延项不再堆积
+   不影响其它日期的勾选/结算与历史统计 */
+function resetToday(){
+  const tasks=getTasks(curDate);
+  const wasSettled=progress.settled[curDate];
+  const isToday = curDate===todayStr();
+  const scope = isToday ? '今日' : curDate;
+  if(!confirm(
+    `确定重置 ${scope} 吗？\n\n将执行：\n① 清空全部勾选（恢复未打卡）\n② 清除结算状态，按钮恢复初始\n③ 撤回本次结算顺延到明天的任务\n\n其它日期数据不受影响。`
+  )) return;
+
+  // ① 清空今日全部勾选
+  tasks.forEach(t=>{delete progress.checks[t.id];});
+  // ② 清除结算标记
+  delete progress.settled[curDate];
+
+  // ③ 撤回本次结算产生的顺延任务（仅清理明天中未完成、且与今日任务同文案的项）
+  const next=addDays(curDate,1);
+  const list=(progress.custom&&progress.custom[next])||[];
+  if(list.length && (wasSettled==='carry'||wasSettled==='all')){
+    const srcTexts=new Set(tasks.map(t=>String(t.text||'').trim()));
+    const kept=[];
+    list.forEach((t,i)=>{
+      const txt=String(t.text||'').trim();
+      const doneAlready=!!progress.checks[next+'_carry_'+i];
+      // 明天已勾选完成的保留；与今日任务无关的（别处顺延来的）保留
+      if(doneAlready || !srcTexts.has(txt)) kept.push(t);
+    });
+    if(kept.length) progress.custom[next]=kept; else delete progress.custom[next];
+  }
+
+  save(); renderToday();
+  toast('已重置：勾选、结算、顺延全部清零');
+}
+
+/* ---------- 轻量 toast ---------- */
+function toast(msg){
+  let el=document.getElementById('toast');
+  if(!el){
+    el=document.createElement('div');
+    el.id='toast'; el.className='toast';
+    document.body.appendChild(el);
+  }
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>el.classList.remove('show'),1800);
+}
+
+/* ---------- 结算：未完成顺延到次日 ---------- */
 function settleDay(){
   const tasks=getTasks(curDate);
   const undone=tasks.filter(t=>!isDone(t.id));
-  const doneN=tasks.length-undone.length;
   const next=addDays(curDate,1);
   const allDone = undone.length===0;
-
-  // 已结算过：提示可先重置再重新结算
-  if(progress.settled[curDate]){
-    if(confirm('今天已经结算过了。\n若想重新结算，点“确定”先重置今日打卡，再重新勾选结算。')){
-      resetDay(true);
-    }
-    return;
-  }
-
-  // 二次确认：清楚列出将顺延的任务，避免误点多勾导致少顺延
-  let msg;
-  if(allDone){
-    msg=`今日 ${tasks.length} 项任务已全部完成 🎉\n\n确定结算吗？结算后计入完成进度。`;
-  }else{
-    msg=`今日完成 ${doneN}/${tasks.length} 项。\n\n以下 ${undone.length} 项未完成，结算后将顺延到明天：\n`
-      + undone.map(t=>'· ['+t.subj+'] '+t.text).join('\n')
-      + `\n\n⚠️ 若其中有你其实已完成的，请先点“重置今日打卡”重新勾选，再回来结算。\n\n确定按以上清单结算吗？`;
-  }
-  if(!confirm(msg)) return;
-
-  if(!allDone && !dayMap[next]){
+  if(!dayMap[next] && !allDone){
     alert('已是计划最后一天，无法再顺延。请直接完成剩余任务。');return;
   }
+  // 二次确认：列清楚将顺延的任务，避免误点多勾导致少顺延
   if(!allDone){
+    const listTxt=undone.map(t=>`  · [${t.subj}] ${t.text}`).join('\n');
+    const ok=confirm(
+      `今日完成 ${tasks.length-undone.length}/${tasks.length} 项。\n\n`+
+      `以下 ${undone.length} 项未完成，结算后将顺延到明天：\n${listTxt}\n\n`+
+      `若其中有你其实已完成的，请点“取消”→“重置今日打卡”重新勾选。\n确定按以上清单结算吗？`
+    );
+    if(!ok) return;
+  }else if(progress.settled[curDate]){
+    if(!confirm('今天已结算过。确定要按当前勾选重新结算吗？\n（如需重来，请点“重置今日打卡”）')) return;
+  }
+
+  if(!allDone){
+    // 把未完成的追加到次日 custom（去重避免重复结算）
     progress.custom[next]=progress.custom[next]||[];
     const exist=new Set((progress.custom[next]).map(t=>t.text));
     undone.forEach(t=>{
@@ -170,25 +213,11 @@ function settleDay(){
   }else{
     progress.settled[curDate]='all';
   }
+  // 勾选全部今日项，避免重复统计
   tasks.forEach(t=>progress.checks[t.id]=true);
   save(); renderToday();
-}
-
-/* ---------- 重置今日打卡：清空当天勾选 + 撤销结算，可重新来 ---------- */
-function resetDay(silent){
-  const tasks=getTasks(curDate);
-  if(!silent){
-    const settled=progress.settled[curDate];
-    let msg='将清空「'+(curDate===todayStr()?'今天':curDate)+'」的所有勾选，恢复成未打卡状态';
-    if(settled) msg+='\n（今天已结算，重置会同时撤销本次结算标记，可重新勾选后再结算）';
-    msg+='。\n\n顺延到今天的任务不会被删除。\n\n确定重置吗？';
-    if(!confirm(msg)) return;
-  }
-  tasks.forEach(t=>{ delete progress.checks[t.id]; }); // 清当天勾选
-  delete progress.settled[curDate];                    // 撤销当天结算标记
-  // 不动 progress.custom（顺延到今天的任务保留），也不动其他日期
-  save(); renderToday(); renderMe();
-  if(!silent){ const h=document.getElementById('settleHint'); if(h) h.textContent='已重置今日打卡，可重新勾选'; }
+  const btn=document.getElementById('settleBtn');
+  btn.textContent = allDone?'🎉 今日全部完成！':'✓ 已结算，未完成已顺延到次日';
 }
 
 /* ================= 我的页渲染 ================= */

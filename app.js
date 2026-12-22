@@ -49,7 +49,8 @@ function getTasks(date){
   });
   // 追加顺延来的自定义任务
   (progress.custom[date]||[]).forEach((t,i)=>{
-    tasks.push({id:`${date}_carry_${i}`, subj:t.subj||'顺延', subjKey:'carry', color:'#f59e0b', text:t.text, carry:true});
+    tasks.push({id:`${date}_carry_${i}`, subj:t.subj||'顺延', subjKey:'carry', color:'#f59e0b', text:t.text,
+      carry:true, from:t.from||'', sid:t.sid||''});
   });
   return tasks;
 }
@@ -128,41 +129,65 @@ function renderToday(){
 function esc(s){return String(s).replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
 
 /* ---------- 重置今日：彻底回到今日初始状态 ----------
-   ① 今日所有勾选清空（含顺延来的任务）
-   ② 清除今日结算标记 → 结算按钮恢复“结算今日任务”
-   ③ 撤回“由今日结算产生的、明天的顺延任务”→ 顺延项不再堆积
-   不影响其它日期的勾选/结算与历史统计 */
+   ① 今日所有勾选清空
+   ② 清除结算标记 → 按钮恢复“结算今日任务”
+   ③ 撤回“由本日结算产生”的顺延任务（按来源日期 from 精确溯源，不靠文案比对）
+   不影响其它日期的历史统计 */
 function resetToday(){
   const tasks=getTasks(curDate);
-  const wasSettled=progress.settled[curDate];
-  const isToday = curDate===todayStr();
-  const scope = isToday ? '今日' : curDate;
-  if(!confirm(
-    `确定重置 ${scope} 吗？\n\n将执行：\n① 清空全部勾选（恢复未打卡）\n② 清除结算状态，按钮恢复初始\n③ 撤回本次结算顺延到明天的任务\n\n其它日期数据不受影响。`
-  )) return;
+  const scope = curDate===todayStr() ? '今日' : curDate;
+  const nCarry = carryTasksFrom(curDate).length;
+  const msg =
+    `确定重置 ${scope} 吗？\n\n`+
+    `① 清空全部勾选（恢复未打卡）\n`+
+    `② 清除结算状态，按钮恢复初始\n`+
+    (nCarry ? `③ 撤回 ${nCarry} 项由本次结算顺延到次日的任务\n` : `③ 次日暂无由本日产生的顺延项\n`)+
+    `\n其它日期的历史统计不受影响。`;
+  if(!confirm(msg)) return;
 
-  // ① 清空今日全部勾选
+  // ① 清空今日全部勾选（含顺延来的任务）
   tasks.forEach(t=>{delete progress.checks[t.id];});
   // ② 清除结算标记
   delete progress.settled[curDate];
-
-  // ③ 撤回本次结算产生的顺延任务（仅清理明天中未完成、且与今日任务同文案的项）
-  const next=addDays(curDate,1);
-  const list=(progress.custom&&progress.custom[next])||[];
-  if(list.length && (wasSettled==='carry'||wasSettled==='all')){
-    const srcTexts=new Set(tasks.map(t=>String(t.text||'').trim()));
-    const kept=[];
-    list.forEach((t,i)=>{
-      const txt=String(t.text||'').trim();
-      const doneAlready=!!progress.checks[next+'_carry_'+i];
-      // 明天已勾选完成的保留；与今日任务无关的（别处顺延来的）保留
-      if(doneAlready || !srcTexts.has(txt)) kept.push(t);
-    });
-    if(kept.length) progress.custom[next]=kept; else delete progress.custom[next];
-  }
+  // ③ 按来源日期精确撤回次日（及后续）由本日产生的顺延项
+  const removed=revokeCarry(curDate);
 
   save(); renderToday();
-  toast('已重置：勾选、结算、顺延全部清零');
+  toast(nCarry ? `已重置：勾选、结算清零，撤回 ${removed} 项顺延` : '已重置：勾选、结算清零');
+}
+
+/* 撤回由 sourceDate 结算产生的顺延任务
+   —— 优先按 from 字段溯源；旧数据无 from 时回退为“来源日期推演 + 文案比对” */
+function revokeCarry(sourceDate){
+  const next=addDays(sourceDate,1);
+  let removed=0;
+  // 旧数据（无 from 字段）回退用文案比对；快照须在删 custom 前取，故同时并入 tomorrow 的旧顺延项
+  // 撤回依据优先级：① from 字段（新数据）② carry 快照（本次结算存的）③ 源日任务文案（旧数据兜底）
+  const srcTexts=new Set(getTasks(sourceDate).map(t=>String(t.text||'').trim()));
+  ((progress.carry&&progress.carry[sourceDate])||[]).forEach(x=>srcTexts.add(String(x||'').trim()));
+  (progress.custom[next]||[]).forEach(t=>{ if(!t.from) srcTexts.add(String(t.text||'').trim()); });
+  [next, addDays(next,1)].forEach(date=>{
+    const list=(progress.custom&&progress.custom[date])||[];
+    if(!list.length) return;
+    const kept=[];
+    list.forEach((t,i)=>{
+      const id=date+'_carry_'+i;
+      const doneAlready=!!progress.checks[id];
+      const hit = t.from ? (t.from===sourceDate) : (srcTexts.has(String(t.text||'').trim()));
+      // 已勾选完成的顺延任务视为真实完成，保留；未完成的才撤回
+      if(hit && !doneAlready){ removed++; }
+      else kept.push(t);
+    });
+    if(kept.length) progress.custom[date]=kept; else delete progress.custom[date];
+  });
+  if(progress.carry) delete progress.carry[sourceDate];
+  return removed;
+}
+function carryTasksFrom(sourceDate){
+  const next=addDays(sourceDate,1);
+  const list=(progress.custom&&progress.custom[next])||[];
+  const srcTexts=new Set(getTasks(sourceDate).map(t=>String(t.text||'').trim()));
+  return list.filter(t=> t.from ? t.from===sourceDate : srcTexts.has(String(t.text||'').trim()));
 }
 
 /* ---------- 轻量 toast ---------- */
@@ -205,8 +230,11 @@ function settleDay(){
     progress.custom[next]=progress.custom[next]||[];
     const exist=new Set((progress.custom[next]).map(t=>t.text));
     undone.forEach(t=>{
-      if(!exist.has(t.text)) progress.custom[next].push({subj:t.subj,text:t.text});
+      if(!exist.has(t.text)) progress.custom[next].push({subj:t.subj,text:t.text,from:curDate,sid:t.id});
     });
+    // 快照：记录本次由本日产生的顺延文案，供重置时精确撤回（不依赖源列表是否被改动）
+    progress.carry=progress.carry||{};
+    progress.carry[curDate]=(progress.carry[curDate]||[]).concat(undone.map(t=>String(t.text||'').trim()));
     progress.settled[curDate]='carry';
   }else{
     progress.settled[curDate]='all';

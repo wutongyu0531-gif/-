@@ -3,7 +3,8 @@ const EXAM_DATE = '2027-12-18';      // 初试日
 const COUNTDOWN_TARGET = '2027-12-19'; // “考研还有多少天”目标（题目指定12-19）
 const START_DATE = '2026-12-22';
 const STORE_KEY = 'kaoyan28_progress_v1';
-const APP_VERSION='2027.3-polfix';
+const ASSET_VER = '20261222223358';   // 构建时自动替换为时间戳
+const APP_VERSION='2027.4-nopwa';
 window.APP_VERSION=APP_VERSION;
 const SUBJECTS = [
   {key:'math', name:'数一', color:'#4f6ef7'},
@@ -17,7 +18,17 @@ let dayMap = {};          // date -> day
 let progress = load();    // 进度数据
 let curDate = todayStr(); // 当前查看日期
 console.log('%c[考研App] 版本 '+APP_VERSION,'color:#4f6ef7;font-weight:bold');
+/* 启动即清理历史 PWA 遗留的 Service Worker，避免旧缓存赖着不走 */
+(function cleanupSW(){
+  try{
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.getRegistrations().then(rs=>{if(rs.length){rs.forEach(r=>r.unregister());console.log('[考研App] 已注销残留 Service Worker '+rs.length+' 个');}}).catch(()=>{});
+    }
+  }catch(e){}
+})();
 function hardReload(){
+  // 注销可能残留的 Service Worker（历史 PWA 遗留）
+  if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});}
   if('caches' in window){caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).catch(()=>{});}
   try{localStorage.removeItem('kaoyan28_days_cache');}catch(e){}
   const u=new URL(location.href); u.searchParams.set('_t',Date.now());

@@ -7,7 +7,7 @@ const SUBJECTS = [
   {key:'math', name:'数一', color:'#4f6ef7'},
   {key:'cs',   name:'408', color:'#8b5cf6'},
   {key:'eng',  name:'英语', color:'#22c55e'},
-  {key:'pol',  name:'政治', color:'#f59e0b'},
+  // 政治：仅后期有真实任务（数据里 pol 字段为空时自动不渲染卡片）
 ];
 
 let DAYS = [];            // 全部日期数据
